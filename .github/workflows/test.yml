@@ -12,6 +12,7 @@ jobs:
       - uses: leafo/gh-actions-lua@v11
         with: {luaVersion: '${{ matrix.lua }}'}
       - uses: leafo/gh-actions-luarocks@v5
+        with: {luarocksVersion: '3.13.0'}
       - run: luarocks lint kanti-tts-1.0.1-1.rockspec
       - run: luarocks make
       - run: cd "$RUNNER_TEMP" && lua "$GITHUB_WORKSPACE/test/test_kanti.lua" "$GITHUB_WORKSPACE/test/sentences.txt" "$GITHUB_WORKSPACE/test/expected.txt"
@@ -23,6 +24,7 @@ jobs:
       - uses: leafo/gh-actions-lua@v11
         with: {luaVersion: '5.4'}
       - uses: leafo/gh-actions-luarocks@v5
+        with: {luarocksVersion: '3.13.0'}
       - run: |
           cp -R test "$RUNNER_TEMP/" && cd "$RUNNER_TEMP"
           luarocks install https://raw.githubusercontent.com/kantiai/kanti-tts-lua/$GITHUB_REF_NAME/kanti-tts-1.0.1-1.rockspec
