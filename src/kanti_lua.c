@@ -2,6 +2,9 @@
 
 #include <lua.h>
 #include <lauxlib.h>
+#ifndef LUA_OK /* Lua 5.1 */
+#define LUA_OK 0
+#endif
 #include <stdint.h>
 #include <stdlib.h>
 

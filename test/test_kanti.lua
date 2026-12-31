@@ -1,10 +1,26 @@
 local kanti = require("kanti_tts")
 
+-- FNV-1a with plain arithmetic, so that it is the same in Lua 5.1 to 5.5 and LuaJIT.
+local xor = {}
+for a = 0, 255 do
+    xor[a] = {}
+    for b = 0, 255 do
+        local r, bit, x, y = 0, 1, a, b
+        for _ = 1, 8 do
+            if x % 2 ~= y % 2 then r = r + bit end
+            x, y, bit = (x - x % 2) / 2, (y - y % 2) / 2, bit * 2
+        end
+        xor[a][b] = r
+    end
+end
+
 local function fnv1a_bytes(s, init)
     local sum = init or 2166136261
     for i = 1, #s do
-        local b = string.byte(s, i)
-        sum = ((sum ~ b) * 16777619) & 0xFFFFFFFF
+        local low = sum % 256
+        sum = sum - low + xor[low][s:byte(i)]
+        -- 16777619 is 2^24 + 403
+        sum = (sum * 403 + (sum % 256) * 16777216) % 4294967296
     end
     return sum
 end
@@ -45,7 +61,7 @@ for raw_line in fs:lines() do
     assert(n == exp_n and #pcm == exp_n * 2,
         string.format("say count mismatch line %d: got %d expected %d", idx, n, exp_n))
     local h = fnv1a_bytes(pcm)
-    assert(h == exp_h, string.format("say hash mismatch line %d: got %u expected %u", idx, h, exp_h))
+    assert(h == exp_h, string.format("say hash mismatch line %d: got %.0f expected %.0f", idx, h, exp_h))
 
     -- 2) stream
     local sh = 2166136261
@@ -53,13 +69,13 @@ for raw_line in fs:lines() do
         sh = fnv1a_bytes(chunk, sh)
     end)
     assert(sn == exp_n and sh == exp_h,
-        string.format("stream mismatch line %d: got (%d,%u) expected (%d,%u)", idx, sn, sh, exp_n, exp_h))
+        string.format("stream mismatch line %d: got (%d,%.0f) expected (%d,%.0f)", idx, sn, sh, exp_n, exp_h))
 
     -- 3) wav
     local wav = kanti.wav(line)
     assert(#wav == 44 + exp_n * 2 and wav:sub(1, 4) == "RIFF", "wav header/len mismatch line " .. idx)
     local wh = fnv1a_bytes(wav:sub(45))
-    assert(wh == exp_h, string.format("wav hash mismatch line %d: got %u expected %u", idx, wh, exp_h))
+    assert(wh == exp_h, string.format("wav hash mismatch line %d: got %.0f expected %.0f", idx, wh, exp_h))
 end
 
 fs:close()
